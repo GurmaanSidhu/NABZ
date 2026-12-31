@@ -1,135 +1,110 @@
-# Nabz — AI-Powered Mobile Urban Intelligence Platform
+# Nabz — Real-Time Urban Defect Perception & Inference Engine
 
-> Turning everyday public transport fleets into a continuous, privacy-preserving urban sensing network for automated civic defect detection, spatial confirmation, and maintenance dispatch.
+> A modular computer-vision and API-contract architecture for transforming everyday public transport fleets into a continuous, privacy-preserving urban sensing network.
 
-![Status](https://img.shields.io/badge/Phase%201%20Status-Implemented%20(v1.0)-success)
-![Phase 2](https://img.shields.io/badge/Phase%202-Full%20Multi--Class%20Roadmap-blue)
+![Phase 1](https://img.shields.io/badge/Phase%201-Pothole%20Detector%20%26%20API%20(v1.0)-success)
+![Roadmap](https://img.shields.io/badge/Phase%202-Multi--Class%20Urban%20Platform-blue)
 ![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
 ![PyTorch](https://img.shields.io/badge/Model-YOLOv8n-EE4C2C)
-![FastAPI](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)
-![PostGIS](https://img.shields.io/badge/Database-PostgreSQL%20%2F%20PostGIS-336791?logo=postgresql&logoColor=white)
-![Next.js](https://img.shields.io/badge/Dashboard-Next.js%20%2F%20TypeScript-000000?logo=nextdotjs&logoColor=white)
-![Docker](https://img.shields.io/badge/Infra-Docker%20Compose-2496ED?logo=docker&logoColor=white)
+![FastAPI](https://img.shields.io/badge/Inference%20API-FastAPI-009688?logo=fastapi&logoColor=white)
+![Docker](https://img.shields.io/badge/Container-Docker-2496ED?logo=docker&logoColor=white)
 
-**Nabz** is an academic research and systems engineering project (motivated by Smart India Hackathon problem statement **SIH26124**) exploring low-cost, drive-by civic monitoring. Instead of deploying expensive stationary IoT sensors across every street or relying on infrequent manual inspections, Nabz leverages cameras mounted on regular public buses to detect road and urban anomalies, filter out single-frame noise through spatio-temporal database aggregation, and route actionable work orders to maintenance teams.
-
-**Current Release Scope (`v1.0` — Phase 1):** Implements and validates the complete end-to-end pipeline for **single-class road pothole detection** (`YOLOv8n` + FastAPI + PostGIS spatial deduplication + live Next.js/Leaflet dashboard + OpenCV replay + rate-limited alerting).  
-**Target Platform Scope (Phase 2 — Full System):** Extends the frozen microservice architecture to multi-class urban defects (road cracks, roadside garbage dumps, broken streetlights, blocked footpaths, drainage/waterlogging), bus-mounted edge hardware, monocular ground localization, severity-based prioritization, repair-crew route optimization, and a municipal/public tracking portal.
+**Author:** Gurmaanpreet Singh Insan ([@GurmaanSidhu](https://github.com/GurmaanSidhu))  
+**Context:** Academic research & systems engineering project (motivated by Smart India Hackathon problem statement **SIH26124**)  
+**Repository Scope:** This public repository contains my **individual work** on Nabz—literature review, end-to-end system and contract design (`nabz_v1_spec.json`), dataset scoping, `YOLOv8n` training and evaluation, real-road video error analysis, and the containerized, in-memory FastAPI inference service. Downstream integration modules (spatial database, dashboard UI, replay runner, and alerting worker) are kept in a separate private repository.
 
 ---
 
 ## Table of Contents
 
-1. [Problem Statement & Research Motivation](#1-problem-statement--research-motivation)
-2. [Full System Scope vs. Current Release Status](#2-full-system-scope-vs-current-release-status)
-3. [System Architecture & Work Packages](#3-system-architecture--work-packages)
-4. [Service Contracts & REST API Specification](#4-service-contracts--rest-api-specification)
-5. [Machine Learning Pipeline & Evaluation (`WP-ML`)](#5-machine-learning-pipeline--evaluation-wp-ml)
-6. [Real-Road Video Evaluation & Error Analysis](#6-real-road-video-evaluation--error-analysis)
-7. [Spatial Aggregation, Alerting & Privacy by Design](#7-spatial-aggregation-alerting--privacy-by-design)
-8. [Repository Structure](#8-repository-structure)
-9. [Quickstart & Reproducibility](#9-quickstart--reproducibility)
-10. [Known Limitations (Phase 1)](#10-known-limitations-phase-1)
-11. [Phase 2 Engineering Roadmap](#11-phase-2-engineering-roadmap)
-12. [Research Output & Contributors](#12-research-output--contributors)
-13. [References](#13-references)
-14. [License & Disclaimer](#14-license--disclaimer)
+1. [Motivation & Problem Framing](#1-motivation--problem-framing)
+2. [Current Implementation vs. Full Platform Vision](#2-current-implementation-vs-full-platform-vision)
+3. [System Architecture & Interface Contract](#3-system-architecture--interface-contract)
+4. [Dataset Strategy & First-Principles ML Decisions](#4-dataset-strategy--first-principles-ml-decisions)
+5. [Mathematical Formulation & Training Pipeline](#5-mathematical-formulation--training-pipeline)
+6. [Quantitative Results & Threshold Justification](#6-quantitative-results--threshold-justification)
+7. [Real-Road Video Evaluation & Error Analysis](#7-real-road-video-evaluation--error-analysis)
+8. [Production Inference Service & Privacy by Design](#8-production-inference-service--privacy-by-design)
+9. [Key Engineering & Research Takeaways](#9-key-engineering--research-takeaways)
+10. [Repository Structure & Reproducibility](#10-repository-structure--reproducibility)
+11. [Limitations & Phase 2 Roadmap](#11-limitations--phase-2-roadmap)
+12. [Research Output & References](#12-research-output--references)
+13. [License & Disclaimer](#13-license--disclaimer)
 
 ---
 
-## 1. Problem Statement & Research Motivation
+## 1. Motivation & Problem Framing
 
-Municipalities face a structural sensing bottleneck:
-- **Manual inspections** are labor-intensive and cover only a small fraction of urban road networks per cycle.
-- **Dedicated roadside sensors** require high capital expenditure, power wiring, and ongoing maintenance across dense city layouts.
-- **Crowdsourced complaint apps** generate sparse, unverified, and heavily duplicated reports.
-- **Naive single-frame CV pipelines** trigger high false-positive rates from shadows, glare, and road patches—overwhelming operators instead of automating triage.
+Municipal road and civic maintenance faces a structural sensing gap:
 
-Mathematical modeling of drive-by urban sensing demonstrates that instrumenting even a small fraction of everyday transit vehicles achieves broad spatio-temporal street coverage at low marginal cost (O'Keeffe et al., 2019). Nabz pairs this drive-by acquisition model with **multi-frame spatial confirmation**: an anomaly is only promoted and dispatched after repeated detections cluster within a tight geographic radius across consecutive passes.
+- **Manual inspections** are slow, labor-heavy, and sample only a small fraction of urban streets per cycle.
+- **Dedicated roadside IoT sensors** demand high capital expenditure, power wiring, and ongoing maintenance across dense street grids.
+- **Citizen complaint portals** produce sparse, unverified, and heavily duplicated reports.
+- **Naive single-frame computer vision pipelines** suffer from false positives caused by shadows, glare, and patched asphalt—flooding human reviewers instead of automating triage.
+
+Drive-by sensing research shows that instrumenting a small fraction of everyday city transit vehicles achieves wide spatio-temporal street coverage at low marginal cost (O'Keeffe et al., 2018). **Nabz** pairs opportunistic bus-fleet sensing with a **multi-frame spatial confirmation rule**: raw per-frame predictions are not treated as ground truth until repeated detections cluster within a tight geographic radius across consecutive frames.
 
 ---
 
-## 2. Full System Scope vs. Current Release Status
+## 2. Current Implementation vs. Full Platform Vision
 
-To keep engineering claims transparent and auditable, the table below maps every capability from the full platform specification against its current implementation status.
+This repository distinguishes strictly between what is trained, benchmarked, and runnable today (**Phase 1**) and what is specified in the system architecture and provisional patent design for subsequent expansion (**Phase 2**).
 
-| Component / Capability | Phase 1 (`v1.0` — Implemented) | Phase 2 (Planned / In Development) |
+| Layer / Capability | Phase 1 (`v1.0` — Implemented Here) | Phase 2 (Architected / Planned) |
 | :--- | :--- | :--- |
-| **Road Pothole Detection** | Single-class `YOLOv8n` (`best.pt`), evaluated on unseen test split and real-road video | Hard-negative mining with local patched/repaired road surfaces |
-| **Surface Crack Detection** | Not yet trained (thin cracks observed as missed in Phase 1) | Multi-class training for longitudinal, transverse, and alligator cracks |
-| **Roadside Garbage / Waste** | Deferred after TACO dataset size analysis (1,500 images) | Custom local dataset collection + illegal dumping detection class |
-| **Streetlights, Footpaths & Drainage** | Architectural schema scoped in system design & IP filing | Additional defect classes (broken streetlights, encroachments, waterlogging) |
-| **Video & Telemetry Input** | OpenCV recorded video replay (`WP-D`) with simulated GPS jitter or CSV track | Live bus-mounted cameras, edge-AI compute unit, GPS, and IMU sensors |
-| **Edge Optimization** | Containerized CPU/GPU PyTorch inference (`POST /detect`) | ONNX / TensorRT quantization for low-power onboard deployment |
-| **Defect Localization** | Capture-vehicle GPS approximation with confidence-weighted averaging | Monocular camera-height/pitch ground projection + road-network map snapping |
-| **Noise Filtering & Deduplication** | `0.40` confidence floor, `capture_id` deduplication, `10 m` PostGIS merge, `10`-hit confirmation | Adaptive distance/speed thresholds and cross-vehicle temporal decay |
-| **Dispatch & Alerting** | Rate-limited alert engine (`console` default; optional Twilio/Fast2SMS, masked logs) | Severity × traffic-exposure scoring + route-optimized crew dispatch (`OSRM` / `OR-Tools`) |
-| **Dashboard & Public Portal** | Next.js + Leaflet live polling map (`2 s` interval), amber/red markers, counters | Municipal work-order dashboard + public status tracker (`Reported → Confirmed → Assigned → Fixed`) |
-| **High-Throughput Streaming** | Direct REST ingestion (`POST /api/v1/observations`) | Optional event-driven streaming ingestion (e.g., Kafka) for city-wide fleet scale |
+| **Road Potholes** | Single-class `YOLOv8n` (`best.pt`), evaluated on unseen test split and continuous road video | Hard-negative mining with local patched/repaired road surfaces |
+| **Surface Cracks** | Observed as missed thin cracks in Phase 1 error analysis | Multi-class training for longitudinal, transverse, and alligator cracks |
+| **Roadside Garbage / Waste** | Deferred after dataset-adequacy audit (`TACO`: 1,500 images) | Custom local dataset collection + illegal dumping class |
+| **Streetlights, Footpaths & Drainage** | Scoped in full platform architecture & patent draft | Additional urban defect classes (broken streetlights, blocked footpaths, waterlogging/open drainage) |
+| **Acquisition Hardware** | Recorded dash/phone road video (`road_test_final.mp4`) | Bus-mounted forward camera + edge-AI unit + GNSS + IMU sensors |
+| **Edge Inference Runtime** | Dockerized FastAPI + PyTorch inference (`POST /detect`) | Quantized ONNX / TensorRT export for low-power onboard compute |
+| **Defect Localization** | Camera capture position interface (`JSON` bounding boxes) | Monocular camera-height/pitch ground projection + road-network map snapping |
+| **Confirmation & Deduplication** | Confidence threshold (`0.40`) locked in `nabz_v1_spec.json` | Downstream contract: `capture_id` deduplication, `10 m` PostGIS merge (`ST_DWithin`), `10`-hit confirmation |
+| **Prioritization & Dispatch** | Safe alert-contract design (`console` default, masked phone logs, rate cap) | Severity × traffic-exposure scoring + route-optimized repair-crew dispatch |
+| **Civic Portal & Streaming** | REST-first contract (`GET /health`, `POST /detect`) | Public lifecycle tracker (`Reported → Confirmed → Assigned → Fixed`) + optional Kafka stream ingestion |
 
 ---
 
-## 3. System Architecture & Work Packages
+## 3. System Architecture & Interface Contract
 
-The platform follows a **contract-first microservice architecture**. A frozen shared specification (`nabz_v1_spec.json`) locks REST payloads, confidence thresholds, and spatial rules so all five modules develop, test, and swap independently without cross-service rewrites.
+Rather than coupling PyTorch inference directly into application logic, I designed a **contract-first microservice boundary** (`nabz_v1_spec.json`). Locking input/output schemas, confidence thresholds, and failure behavior up front allowed the real AI model, stub detectors, and downstream storage/UI components to be developed and swapped independently without cross-service rewrites.
 
 ```mermaid
 flowchart TB
-    subgraph INPUT["Input Layer"]
-        D["WP-D: Video Replay CLI (Phase 1)\nRecorded MP4 + Simulated GPS / CSV Track"]
-        BUS["Phase 2: Bus-Mounted Edge Unit\nLive Camera + GPS + IMU + ONNX/TensorRT"]
+    subgraph SRC["Input Layer"]
+        VID["Phase 1: Video Frames\n(Recorded MP4 / Test Client)"]
+        BUS["Phase 2: Bus-Mounted Edge Unit\n(Live Camera + GNSS + IMU)"]
     end
 
-    subgraph ML["Inference Service"]
-        M["WP-ML: FastAPI + YOLOv8n\nPOST /detect (In-Memory RAM Only)\nGET /health"]
+    subgraph THIS_REPO["This Public Repository (ML & Inference Core)"]
+        INF["FastAPI + YOLOv8n Microservice\nGET /health | POST /detect\nIn-Memory RAM Decode Only"]
+        SPEC["nabz_v1_spec.json\nMIN_CONFIDENCE = 0.40\nLocked JSON Schema"]
     end
 
-    subgraph CORE["Backend, Spatial DB & Aggregation"]
-        A["WP-A: FastAPI Backend + PostgreSQL/PostGIS\nPOST /api/v1/observations (X-API-Key)\nGET /potholes, /stats, /alerts"]
-        C["WP-C: Aggregation & Alert Engine\nConf >= 0.40 | Dedupe capture_id\nST_DWithin 10 m Merge | Confirm >= 10 Hits"]
+    subgraph DOWNSTREAM["Downstream Integration Architecture (Private Repo / Phase 2)"]
+        AGG["Spatial Aggregation & Confirmation\nDedupe capture_id | 10 m PostGIS Merge\nConfirm at >= 10 Hits"]
+        OUT["Alerts & Live Map\n2 s Polling | Rate-Limited Notification\nMasked Logs (e.g. ******1234)"]
+        P2["Phase 2: Multi-Class Urban Intelligence\nGround Localization | Priority Scoring\nCrew Routing | Public Status Portal"]
     end
 
-    subgraph OUT["Presentation & Action Layer"]
-        B["WP-B: Next.js + TypeScript + Leaflet\n2s Polling | Amber/Red Markers\nMasked Alert Logs"]
-        S["Safe Alert Service\nSMS_PROVIDER=console (default)\nOptional Twilio / Fast2SMS (Rate-Limited)"]
-        P2["Phase 2: Prioritization & Dispatch\nMonocular Ground Localization | OSRM / OR-Tools\nMunicipal Portal & Public Status Tracker"]
-    end
-
-    D -- "JPEG/PNG frame" --> M
-    M -- "JSON boxes + conf + latency" --> D
-    D -- "detections + GPS + capture_id" --> A
-    BUS -. "Phase 2 live stream" .-> M
-    A <--> C
-    C -- "1 alert per confirmed record" --> S
-    B -- "GET every 2 s" --> A
-    C -. "Phase 2 confirmed anomalies" .-> P2
+    VID -- "multipart JPEG/PNG" --> INF
+    BUS -. "Phase 2 edge stream" .-> INF
+    SPEC -. "enforces schema & threshold" .-> INF
+    INF -- "JSON boxes + conf + inference_ms" --> AGG
+    AGG --> OUT
+    AGG -. "confirmed civic defects" .-> P2
 ```
 
-### Work Package Breakdown
+### API Contract (`nabz_v1_spec.json`)
 
-| Package | Responsibility | Stack |
-| :--- | :--- | :--- |
-| **`WP-ML`** *(Lead / ML)* | Literature review, IP specification, dataset curation, `YOLOv8n` training, threshold tuning, road-video evaluation, Dockerized FastAPI inference service, contract tests | Python, PyTorch, Ultralytics `YOLOv8n`, OpenCV, FastAPI, Docker, `pytest` |
-| **`WP-A`** *(Backend & DB)* | Async REST API, PostgreSQL/PostGIS spatial schema, GeoJSON/stats endpoints, auth/RBAC routes, API test suite | FastAPI, PostgreSQL, PostGIS, Redis (extended module), `pytest` |
-| **`WP-B`** *(Map Dashboard)* | Real-time polling web UI, candidate (amber) vs. confirmed (red) markers, summary counters, 5 s confirmation pulse, offline disconnect banner, mock mode | Next.js, TypeScript, Leaflet |
-| **`WP-C`** *(Aggregation & Alerts)* | Confidence filtering (`>= 0.40`), `capture_id` idempotency, PostGIS `10 m` spatial merging, `10`-detection confirmation, rate-limited notification dispatch | Python, PostGIS / SQLite spatial test harness, Twilio / Fast2SMS, `ruff`, `pytest` |
-| **`WP-D`** *(Infra & Replay)* | Docker Compose stack, `.env.example`, drop-in `detector_stub`, OpenCV replay CLI with GPS jitter/CSV interpolation, `DEMO_SCRIPT.md`, 15 automated tests | Docker Compose, OpenCV, Python, `pytest` |
+| Endpoint | Method | Auth | Request | Response / Behavior |
+| :--- | :---: | :---: | :--- | :--- |
+| `/health` | `GET` | Internal | None | Service readiness, active model identifier, and weight-loaded flag |
+| `/detect` | `POST` | Internal | `multipart/form-data` image (`JPEG`/`PNG`) | Pixel bounding boxes (`[x1, y1, x2, y2]`), class label, confidence (`>= 0.40`), and `inference_ms`; returns `[]` on clean frames |
 
----
+Downstream ingestion interfaces specified in the same contract define `POST /api/v1/observations` (protected via `X-API-Key`), `10 m` spatial merging, `10`-hit confirmation, `console` default alerting with hourly caps (`MAX_SMS_PER_HOUR`), and read-only polling endpoints (`GET /api/v1/potholes`, `/stats`, `/alerts`) with masked recipient numbers.
 
-## 4. Service Contracts & REST API Specification
-
-All inter-service communication conforms to `nabz_v1_spec.json`:
-
-| Connection | Interface / Endpoint | Auth | Purpose |
-| :--- | :--- | :--- | :--- |
-| `WP-D` → `WP-ML` | `GET /health` | Internal | Readiness check and active model identifier |
-| `WP-D` → `WP-ML` | `POST /detect` | Internal | Multipart JPEG/PNG upload → JSON detections + `inference_ms` |
-| `WP-D` → `WP-A` | `POST /api/v1/observations` | `X-API-Key` | Submits non-empty frame detections with GPS and unique `capture_id` |
-| `WP-A` ↔ `WP-C` | `ingest_observation()` / `dispatch_confirmation_alert()` | Internal | Filters `< 0.40`, merges within `10 m` in PostGIS, confirms at `10` hits, triggers background alert |
-| `WP-B` → `WP-A` | `GET /api/v1/potholes`, `/stats`, `/alerts` | Public read-only | Polled every `2 s` for map markers, counters, and masked alert logs |
-
-### Example `POST /detect` Response
+**Illustrative `POST /detect` response payload:**
 
 ```json
 {
@@ -144,178 +119,196 @@ All inter-service communication conforms to `nabz_v1_spec.json`:
 }
 ```
 
-Clean road frames with no detections above `MIN_CONFIDENCE = 0.40` return `"detections": []`, allowing the replay client to skip downstream write requests.
+---
+
+## 4. Dataset Strategy & First-Principles ML Decisions
+
+Before writing training code, I evaluated candidate public datasets and model families against deployment constraints rather than jumping straight to multi-class training:
+
+1. **Why Phase 1 Targets Potholes First:**
+   - **Road damage benchmarks** such as **RDD2022** provide **47,420 annotated images** across multi-national roadways, including Indian roads (Arya et al., 2024)—giving solid signal for pavement distress.
+   - **Outdoor waste benchmarks** such as **TACO** contain **1,500 images** (Proença & Simões, 2020), which is generally too sparse on its own to generalize reliably across varied Indian roadside clutter without dedicated local data collection.
+   - Scoping Phase 1 to single-class `pothole` detection validated the entire perception-to-API pipeline cleanly before investing in multi-class local labeling.
+
+2. **Why `YOLOv8n` Over Heavier Two-Stage Detectors:**
+   - Two-stage detectors (e.g., Faster R-CNN) generate region proposals prior to classification, adding latency overhead that is poorly suited to continuous video streams on constrained hardware.
+   - **`YOLOv8n` (Nano)** (~3.2M parameters) is a single-stage, anchor-free detector pretrained on Microsoft COCO (Lin et al., 2014; Redmon et al., 2016; Zeng & Zhong, 2024). Using transfer learning preserves low-level edge, texture, and shadow filters while fine-tuning only the task-specific detection head for road potholes.
+
+3. **Resolution-Invariant Annotation Format (`data.yaml`):**
+   - Ground-truth labels follow normalized YOLO format (`class_id x_center y_center width height` with coordinates scaled to `[0, 1]`). Dividing box geometry by source image dimensions lets mixed-resolution road imagery resize cleanly to `640 × 640` during training without corrupting bounding boxes.
 
 ---
 
-## 5. Machine Learning Pipeline & Evaluation (`WP-ML`)
+## 5. Mathematical Formulation & Training Pipeline
 
-### 5.1 Dataset Strategy & Phase 1 Scoping
+### Loss Decomposition
 
-A survey of open urban-defect datasets informed the phased rollout strategy:
-- **Road damage benchmarks** such as **RDD2022** provide **47,420 annotated images** (>55,000 damage instances across six countries, including India) spanning longitudinal cracks, transverse cracks, alligator cracks, and potholes (Arya et al., 2024).
-- **Litter/waste benchmarks** such as **TACO** contain **1,500 images** (4,784 annotations), which is insufficient on its own for reliable real-world generalization on Indian urban roads without custom local data collection (Proença & Simões, 2020).
+During training, `YOLOv8n` optimizes a composite objective combining three terms:
 
-Accordingly, Phase 1 isolates **single-class `pothole` detection** to validate the full ingestion-to-confirmation pipeline before investing in multi-class local annotation for Phase 2.
+- **`box_loss` (Complete-IoU / CIoU Loss):** Penalizes box overlap error, center-point distance, and aspect-ratio mismatch simultaneously (Zheng et al., 2019).
+- **`cls_loss` (Binary Cross-Entropy Loss):** Measures classification error between `pothole` and road background.
+- **`dfl_loss` (Distribution Focal Loss):** Refines bounding-box edge coordinates as probability distributions—useful for potholes, whose borders are jagged and irregular rather than sharp rectangles.
 
-### 5.2 Model Architecture & Training Configuration
+### Evaluation Metrics
 
-We selected pretrained **`YOLOv8n` (Nano)** (~3.2M parameters) via transfer learning from Microsoft COCO weights (Lin et al., 2014). Compared to two-stage detectors such as Faster R-CNN, `YOLOv8n` is a single-stage anchor-free detector with a decoupled head, keeping inference latency low enough for frame-by-frame road video and future edge hardware deployment (Redmon et al., 2016; Zeng & Zhong, 2024).
-
-| Hyperparameter / Setting | Value | Rationale |
-| :--- | :--- | :--- |
-| Base Architecture | `yolov8n.pt` (COCO-pretrained) | Lightweight (~3.2M params) for real-time video & future edge export |
-| Task / Classes | Detection, `nc = 1` (`['pothole']`) | Phase 1 focused validation |
-| Image Resolution | `imgsz = 640` | Uniform letterboxed tensor input (`640 × 640`) |
-| Training Epochs | `50` | Validation losses leveled near epochs 35–50 without overfitting |
-| Batch Size | `16` | Balanced GPU memory usage and gradient stability (`device=0`) |
-| Checkpoint Selection | `best.pt` | Best validation fitness checkpoint across all epochs |
-| Bounding-Box Loss | CIoU (`box_loss`) + DFL (`dfl_loss`) + BCE (`cls_loss`) | Improves localization on irregular pothole borders (Zheng et al., 2019) |
-| Label Format | Normalized YOLO (`class x_c y_c w h` ∈ `[0, 1]`) | Resolution-invariant scaling across mixed cameras |
-
-### 5.3 Evaluation Metric Formulation
-
-Given ground-truth box $B_{\text{gt}}$ and predicted box $B_{\text{pred}}$, **Intersection over Union (IoU)** determines true positives ($\text{IoU} \ge 0.50$):
+Given predicted bounding box $B_{\text{pred}}$ and ground-truth box $B_{\text{gt}}$:
 
 $$\text{IoU} = \frac{\vert{}B_{\text{pred}} \cap B_{\text{gt}}\vert{}}{\vert{}B_{\text{pred}} \cup B_{\text{gt}}\vert{}}$$
 
-From True Positives ($\text{TP}$), False Positives ($\text{FP}$), and False Negatives ($\text{FN}$):
+A prediction counts as a True Positive ($\text{TP}$) when $\text{IoU} \ge \tau$ (standard $\tau = 0.50$). Precision, Recall, and $F_1$ follow directly from $\text{TP}$, False Positives ($\text{FP}$), and False Negatives ($\text{FN}$):
 
 $$\text{Precision} = \frac{\text{TP}}{\text{TP} + \text{FP}}, \qquad \text{Recall} = \frac{\text{TP}}{\text{TP} + \text{FN}}, \qquad F_1 = 2 \cdot \frac{\text{Precision} \cdot \text{Recall}}{\text{Precision} + \text{Recall}}$$
 
-### 5.4 Quantitative Results (Held-Out Unseen Test Split)
+- **`mAP@50`:** Mean Average Precision at $\tau = 0.50$.
+- **`mAP@50–95`:** Average Precision computed across 10 stricter thresholds ($\tau \in \{0.50, 0.55, \dots, 0.95\}$), penalizing small localization discrepancies along rough road edges.
 
-All headline numbers below were evaluated strictly on the **untouched test split** (never used during training or checkpoint selection).
+### Training Setup
 
-| Metric | Score | Interpretation |
+| Parameter | Configuration | Purpose |
+| :--- | :--- | :--- |
+| Base Weights | `yolov8n.pt` (COCO-pretrained) | Transfer learning initialization |
+| Classes | `nc = 1` (`['pothole']`) | Phase 1 controlled validation |
+| Splits | Disjoint `train` / `val` / `test` | Held-out test evaluation on unseen images |
+| Input Size | `imgsz = 640` | Uniform letterboxed GPU batching |
+| Epochs | `50` | Stopped where validation loss flattened |
+| Batch Size | `16` (`device=0`) | Stable gradient updates on Colab GPU |
+| Checkpoint | `best.pt` (validation fitness) | Selected over final-epoch `last.pt` to avoid overfitting |
+| Post-Processing | NMS inside `model.predict()` | Suppresses overlapping duplicate boxes on the same pothole |
+
+---
+
+## 6. Quantitative Results & Threshold Justification
+
+### Held-Out Unseen Test Split
+
+All primary metrics below were measured strictly on the **untouched test split** (excluded from training and checkpoint selection).
+
+| Metric | Test Score | Practical Interpretation |
 | :--- | :---: | :--- |
-| **Precision (`P`)** | `0.681` (68.1%) | ~7 of every 10 single-frame predictions correspond to labeled potholes |
-| **Recall (`R`)** | `0.558` (55.8%) | Detects over half of labeled potholes within any single standalone frame |
-| **mAP@50** | `0.610` (61.0%) | Overall detection accuracy at standard 50% IoU overlap |
-| **mAP@50–95** | `0.283` (28.3%) | Stricter average across IoU `0.50`–`0.95`; lower due to jagged, irregular pothole edges |
-| **Peak F1 Score** | `0.67` @ `0.430` | Optimal precision–recall balance occurs near `0.430` confidence |
-| **Production Cutoff** | `MIN_CONFIDENCE = 0.40` | Locked in `nabz_v1_spec.json` inside the flat peak F1 plateau (`0.25–0.55`) |
+| **Precision (`P`)** | `0.681` (68.1%) | Roughly 7 of every 10 single-frame boxes correspond to real potholes |
+| **Recall (`R`)** | `0.558` (55.8%) | Catches slightly over half of labeled potholes in any single isolated frame |
+| **mAP@50** | `0.610` (61.0%) | Solid overall localization accuracy at standard 50% IoU overlap |
+| **mAP@50–95** | `0.283` (28.3%) | Lower under tight overlap tolerances due to irregular, jagged pothole borders |
+| **Peak F1 Score** | `0.67` at `0.430` | Best precision–recall balance sits near `0.430` confidence |
+| **Selected Cutoff** | `MIN_CONFIDENCE = 0.40` | Locked inside the flat F1 plateau (`0.25–0.55`) |
 
-> **Note on Validation vs. Test Curves:** Across 50 epochs, training losses (`box_loss`, `cls_loss`, `dfl_loss`) decreased monotonically while validation `mAP@50` plateaued around `~0.65` and validation `mAP@50–95` stabilized near `~0.30` during epochs 35–50. Held-out test metrics are slightly lower (`0.610` / `0.283`), reflecting expected generalization on unseen roads.
+> **Convergence & Generalization Note:** Over 50 epochs, training losses (`box_loss`, `cls_loss`, `dfl_loss`) fell smoothly while validation `mAP@50` climbed from roughly `0.40` to `~0.65` and validation `mAP@50–95` stabilized near `~0.30`. Validation box and DFL losses flattened between epochs 35 and 50, indicating clean convergence without severe overfitting. The modest gap between validation (`~0.65`) and unseen test (`0.610`) `mAP@50` reflects realistic generalization on new road images.
 
-#### Visual Diagnostics
+### Diagnostic Plots
 
-*(Upload your exported plots to `docs/assets/` using the filenames below to render automatically on GitHub.)*
+*(Place exported figures in `docs/assets/` using these filenames to render automatically on GitHub.)*
 
-- **Training & Validation Curves (50 Epochs):** `docs/assets/results.jpg`  
-  ![Training and Validation Curves](docs/assets/results.jpg)
-- **F1-Confidence Curve (Threshold Justification):** `docs/assets/BoxF1_curve.png`  
-  ![F1-Confidence Curve](docs/assets/BoxF1_curve.png)
+![Training and Validation Loss and Metric Curves over 50 Epochs](docs/assets/results.jpg)
+*Figure 1: 50-epoch training/validation loss curves (`box_loss`, `cls_loss`, `dfl_loss`) alongside precision, recall, `mAP@50`, and `mAP@50–95`.*
 
-> *Why the operating threshold is `0.40`:* The F1 curve peaks at `0.67` at `0.430` and declines steeply past `0.60`. Setting `MIN_CONFIDENCE = 0.40` preserves recall inside the peak plateau while downstream 10-detection spatial confirmation suppresses isolated false positives.
-
----
-
-## 6. Real-Road Video Evaluation & Error Analysis
-
-Beyond static benchmark images, `best.pt` was evaluated frame-by-frame on continuous recorded road footage (`road_test_final.mp4`):
-
-![Sample Road Video Inference](docs/assets/road_test_comparison.jpg)
-
-### Observed Strengths
-- **Early multi-distance detection:** Potholes are picked up from roughly **10 m away**, with bounding boxes stabilizing and confidence rising as the camera approaches (distant detections around `0.41–0.58`, foreground potholes reaching `0.65–0.79`).
-- **Strong multi-frame coverage:** Across the tested stretch, nearly every visible open pothole was boxed above `55%` confidence—providing ample consecutive frames for the backend's 10-hit confirmation threshold even when single-frame recall is `55.8%`.
-
-### Honest Error Analysis (Failure Modes)
-1. **False positives on patched/repaired potholes (`0.56–0.79` confidence):** Dark asphalt patches with rough repaired borders visually resemble open potholes from oblique dashcam angles. Because patches persist across consecutive frames, multi-frame counting alone cannot suppress them—requiring **hard-negative training samples** of repaired roads in Phase 2.
-2. **Missed narrow surface cracks:** Thin linear cracks along road margins are missed in moving video, reflecting both motion/resolution constraints and Phase 1's single-class (`pothole`) training scope.
+![F1-Confidence Curve for Pothole Class](docs/assets/BoxF1_curve.png)
+*Figure 2: F1–Confidence curve peaking at `0.67` at `0.430` confidence and dropping sharply above `0.60`. Setting `MIN_CONFIDENCE = 0.40` keeps inference inside the optimal operating plateau rather than picking an arbitrary default like `0.25` or `0.70`.*
 
 ---
 
-## 7. Spatial Aggregation, Alerting & Privacy by Design
+## 7. Real-Road Video Evaluation & Error Analysis
 
-### Spatio-Temporal Confirmation Logic (`WP-C`)
-1. Drop any detection with `confidence < 0.40` or a duplicate `capture_id` (ensuring idempotent re-runs).
-2. Query PostgreSQL/PostGIS for an existing candidate pothole within a **`10 m` spatial radius** (`ST_DWithin`).
-3. If none exists, create a **Candidate** record (`count = 1`, displayed **amber** on the map). Otherwise, attach the observation, increment `count`, and refine coordinates via confidence-weighted averaging.
-4. When `count >= 10`, promote the record to **Confirmed** (displayed **red** with a 5 s dashboard pulse) and dispatch **at most one** background alert (enforced via database uniqueness constraint and `MAX_SMS_PER_HOUR` rate limit).
+Benchmark metrics on static photos do not capture motion blur, perspective shifts, or repeated exposures. To probe real failure modes, I ran `best.pt` frame-by-frame via OpenCV on continuous road footage (`road_test_final.mp4`).
 
-### Privacy & Safety Guardrails
-- **Zero raw image persistence:** Uploaded frames in `POST /detect` are read as raw bytes (`await file.read()`), decoded strictly in RAM via `np.frombuffer()` + `cv2.imdecode()`, passed to inference, and garbage-collected immediately. No road photos, pedestrian faces, or license plates are written to disk or database storage.
-- **Safe default notification mode:** `SMS_PROVIDER` defaults to `console` (log-only). Optional live Twilio/Fast2SMS alerts target a single configured test recipient (`ALERT_PHONE_NUMBER`) and appear masked (`******1234`) in API responses and UI logs.
-- **Zero unauthorized external contact:** No government portals, municipal APIs, or automated emails are connected in this academic build.
-- **Secret management:** Credentials load exclusively from environment variables (`.env` is gitignored; only `.env.example` is committed). Write endpoints enforce `X-API-Key` validation.
+![Real-Road Video Detection Sample Frames](docs/assets/road_test_comparison.jpg)
+*Figure 3: Sample frames from `road_test_final.mp4` highlighting multi-distance detection (`0.41–0.79` confidence), false positives on repaired asphalt patches, and missed thin cracks.*
+
+### What Worked Well
+- **Early detection (~10 m range) with monotonic confidence growth:** Potholes are detected at distance (`0.41`–`0.58` confidence) and tracked with tighter boxes and rising confidence (`0.65`–`0.79`) as the camera approaches.
+- **High effective multi-frame coverage:** Across the test clip, almost every visible open pothole was captured at `>55%` confidence. While single-frame recall is `55.8%`, passing vehicles observe each road patch across many consecutive frames—providing ample observations for downstream multi-frame confirmation.
+
+### Observed Failure Modes (Honest Diagnosis)
+1. **Patched/repaired pothole false positives (`0.56`–`0.79` confidence):** Foreground asphalt patches in both sample frames (`0.79` and `0.56` left; `0.62` right) are flagged as active potholes because darker fill material and rough borders resemble open depressions from oblique viewing angles. Unlike fleeting shadow flickers, patches stay stationary across frames—so temporal voting alone cannot filter them out; **hard-negative training data** of repaired roads is required.
+2. **Missed narrow surface cracks:** Thin longitudinal/margin cracks (visible on the left edge of the right frame) go undetected. Both lower pixel contrast in moving video and Phase 1's single-class (`pothole`) label space contribute to this miss, motivating a dedicated crack class in Phase 2 (Hamishebahar et al., 2022).
 
 ---
 
-## 8. Repository Structure
+## 8. Production Inference Service & Privacy by Design
 
-*(Reference monorepo layout—adjust folder names if organizing work packages across separate branches or directories.)*
+To turn a Colab weight file into a deployable engineering component, I packaged `best.pt` inside a containerized FastAPI microservice (`detector/app.py`):
+
+- **Single startup weight load (`lifespan`):** Uses FastAPI's `@asynccontextmanager` lifespan hook to load `best.pt` into RAM once at container boot instead of reloading per HTTP request, avoiding repetitive disk I/O latency.
+- **In-memory decoding (Privacy by Design):** Uploaded images are read as raw bytes (`await file.read()`), cast with `np.frombuffer(..., dtype=np.uint8)`, and decoded straight into memory via `cv2.imdecode()`. No raw road frames, pedestrian faces, or license plates are written to disk or persisted in databases.
+- **Latency instrumentation:** Inference runtime is timed with `time.perf_counter()` (monotonic high-resolution clock) and returned in every JSON response (`inference_ms`) for benchmarking.
+- **Portable containerization:** Built on `python:3.11-slim` with minimal OpenCV system dependencies (`libgl1`, `libglib2.0-0`) so `cv2` runs cleanly in headless Linux environments, served via `uvicorn` on port `8001`.
+- **Automated contract verification (`pytest`):** Uses FastAPI's `TestClient` inside a context manager (triggering `lifespan` startup) plus synthetic in-memory JPEGs (`np.full` + `cv2.imencode`) to test `/health`, valid bounding-box JSON schema, and empty-list handling on undamaged frames—without depending on external fixture files.
+
+---
+
+## 9. Key Engineering & Research Takeaways
+
+Building Nabz end-to-end surfaced several core lessons that extend beyond this specific dataset:
+
+- **Metric selection should match physical geometry:** A `0.610` `mAP@50` paired with a `0.283` `mAP@50–95` does not automatically signal a broken model—jagged pavement defects yield lower strict-IoU overlap even when localization is operationally accurate for maintenance dispatch.
+- **Thresholds belong to the system, not just the model:** Inspecting the F1 plateau (`BoxF1_curve.png`) and pairing it with downstream multi-frame spatial aggregation justifies trading slightly lower single-frame precision (`0.40` cutoff) for higher multi-frame recall.
+- **Qualitative video testing exposes blind spots invisible in aggregate tables:** Static test scores alone would not have revealed that repaired asphalt patches systematically mimic open potholes across consecutive frames—changing the Phase 2 data collection plan directly.
+- **Interface contracts prevent integration bottlenecks:** Designing `nabz_v1_spec.json` before scaling implementation enabled clean decoupling, mock/stub substitution, and repeatable testing across independent services.
+- **Privacy is cheaper to enforce architecturally than retroactively:** Avoiding disk writes entirely in `POST /detect` reduces both storage overhead and personal-data exposure risk from day one.
+
+---
+
+## 10. Repository Structure & Reproducibility
 
 ```text
 nabz/
 ├── specs/
-│   └── nabz_v1_spec.json         # Frozen API contracts, thresholds & spatial rules
-├── detector/                     # WP-ML: YOLOv8n FastAPI microservice
-│   ├── app.py                    # In-memory /health and /detect endpoints
-│   ├── best.pt                   # Exported Phase 1 weights (or downloaded via release/LFS)
+│   └── nabz_v1_spec.json           # Frozen API schema, confidence threshold & spatial rules
+├── detector/                       # Containerized FastAPI inference microservice
+│   ├── app.py                      # /health & in-memory /detect endpoints
+│   ├── best.pt                     # Phase 1 checkpoint (or attach via GitHub Releases / LFS)
 │   ├── requirements.txt
 │   ├── Dockerfile
 │   └── tests/
-│       └── test_detector.py      # pytest contract suite
-├── training/                     # Reproducible Colab/PyTorch training & eval scripts
-│   ├── data.yaml                 # Dataset split config (nc: 1, names: ['pothole'])
-│   ├── train.py                  # YOLOv8n fine-tuning (50 epochs, imgsz=640)
-│   └── video_eval.py             # Frame-by-frame OpenCV inference script
-├── backend/                      # WP-A: Async FastAPI + PostgreSQL/PostGIS backend
-├── aggregation/                  # WP-C: Spatial merge, 10-hit confirmation & alert engine
-├── frontend/                     # WP-B: Next.js + TypeScript + Leaflet dashboard
-├── replay/                       # WP-D: OpenCV replay CLI, GPS jitter & detector_stub
+│       └── test_detector.py        # pytest contract & schema verification suite
+├── training/                       # Reproducible training & video evaluation pipeline
+│   ├── data.yaml                   # Normalized YOLO dataset config (nc: 1, pothole)
+│   ├── train.py                    # YOLOv8n transfer learning (50 epochs, imgsz=640)
+│   └── video_eval.py               # Frame-by-frame OpenCV inference script
 ├── docs/
-│   ├── DEMO_SCRIPT.md            # Step-by-step local demo guide
-│   └── assets/                   # results.jpg, BoxF1_curve.png, road_test_comparison.jpg
-├── docker-compose.yml
-├── .env.example
+│   └── assets/
+│       ├── results.jpg
+│       ├── BoxF1_curve.png
+│       └── road_test_comparison.jpg
+├── .gitignore
 ├── LICENSE
 └── README.md
 ```
 
----
-
-## 9. Quickstart & Reproducibility
-
-### Option A — Full Stack via Docker Compose
+### Run the Inference Service Locally
 
 ```bash
 git clone [https://github.com/GurmaanSidhu/nabz.git](https://github.com/GurmaanSidhu/nabz.git)
-cd nabz
+cd nabz/detector
 
-cp .env.example .env
-# Defaults keep SMS_PROVIDER=console (safe log-only mode)
+# Option 1: Docker
+docker build -t nabz-detector .
+docker run -p 8001:8001 nabz-detector
 
-docker compose up --build
-```
-
-Verify the detector microservice is live:
-
-```bash
-curl http://localhost:8001/health
-# Expected: {"status":"ok","model":"yolov8n-pothole","ready":true}
-
-curl -X POST http://localhost:8001/detect \
-  -F "file=@sample_road_frame.jpg"
-```
-
-### Option B — Running the ML Detector Standalone (`WP-ML`)
-
-```bash
-cd detector
+# Option 2: Python virtual environment
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn app:app --host 0.0.0.0 --port 8001
 ```
 
-### Reproducing Model Training & Test Evaluation
+Smoke-test both endpoints:
+
+```bash
+curl http://localhost:8001/health
+curl -X POST http://localhost:8001/detect -F "file=@sample_road_frame.jpg"
+```
+
+### Run Automated Contract Tests
+
+```bash
+pytest detector/tests -v
+```
+
+### Reproduce Training & Unseen Test Evaluation
 
 ```python
 from ultralytics import YOLO
 
-# 1. Fine-tune pretrained YOLOv8n (transfer learning from COCO)
+# Transfer learning from COCO-pretrained YOLOv8n
 model = YOLO("yolov8n.pt")
 model.train(
     data="training/data.yaml",
@@ -327,91 +320,52 @@ model.train(
     name="pothole_v1"
 )
 
-# 2. Evaluate strictly on the untouched test split
+# Evaluate strictly on the untouched test split
 best_model = YOLO("nabz_runs/pothole_v1/weights/best.pt")
 metrics = best_model.val(data="training/data.yaml", split="test")
 ```
 
-### Running Automated Verification Checks
+---
 
-```bash
-# WP-ML detector contract tests
-pytest detector/tests -v
+## 11. Limitations & Phase 2 Roadmap
 
-# WP-A backend API tests
-pytest backend/tests/test_api.py -v
+### Current Limitations
+- Single trained class (`pothole`); narrow surface cracks and non-pothole civic anomalies are not yet supported.
+- Patched/repaired asphalt false positives persist in oblique video until local hard-negative samples are added.
+- Phase 1 evaluates against recorded road footage rather than calibrated bus-mounted camera + GNSS/IMU rigs.
+- Bounding boxes currently provide image-space pixel coordinates rather than metric ground distance from the vehicle.
 
-# WP-C aggregation tests & lint
-pytest aggregation/tests -v
-ruff check aggregation/
-
-# WP-D replay & stub tests (15/15 checks)
-pytest replay/tests -v
-
-# WP-B dashboard lint & production build
-cd frontend && npm run lint && npm run build
-```
+### Planned Phase 2 Milestones
+1. **Hard-Negative & Adverse-Condition Data:** Collect local Indian road imagery featuring repaired/patched asphalt (as negative examples), wet/glare surfaces, shadows, and low-light scenes (Bučko et al., 2022; Zanevych et al., 2024).
+2. **Multi-Class Civic Defect Detection:** Extend from single-class potholes to **longitudinal/transverse/alligator cracks**, **roadside garbage dumps**, **broken streetlights**, **blocked footpaths**, and **drainage/waterlogging hazards**.
+3. **Edge-AI Optimization & Bus Hardware:** Export quantized **ONNX / TensorRT** models targeting low-power onboard compute modules paired with dash cameras, GNSS receivers, and IMU orientation sensors.
+4. **Monocular Ground Localization & Map Snapping:** Project image detections onto road-plane coordinates using camera mounting height and tilt geometry, followed by road-network snapping.
+5. **Severity Scoring, Route Optimization & Public Portal:** Prioritize confirmed defects by size and road traffic exposure, route repair crews with vehicle-routing solvers, and expose an open repair lifecycle tracker (`Reported → Confirmed → Assigned → Fixed`).
+6. **Expanded Benchmarking:** Report per-class `mAP@50`, `mAP@50–95`, lighting/weather ablations, end-to-end FPS/latency on edge hardware, and false-confirmation reduction rates across real transit routes.
 
 ---
 
-## 10. Known Limitations (Phase 1)
+## 12. Research Output & References
 
-- **Simulated vehicle GPS:** Phase 1 attaches synthetic GPS jitter or a pre-recorded CSV track to recorded road footage rather than live GNSS telemetry.
-- **Single defect class:** Only `pothole` is currently trained; thin surface cracks and non-pothole urban issues remain Phase 2 targets.
-- **Patched-asphalt false positives:** Dark, rough-edged repaired patches can trigger repeated false positives across frames until hard-negative data is added.
-- **Vehicle-position approximation:** Stored coordinates reflect camera capture position rather than true ground-projected distance from the lens to the road defect.
-- **Route normalization across parallel branches:** `WP-ML`, `WP-B`, `WP-C`, and `WP-D` adhere strictly to `nabz_v1_spec.json`; extended standalone features in `WP-A` (e.g., JWT auth, RBAC, Redis caching, alternate ingestion routes) require final endpoint alignment for unified production deployment.
+- **IP Documentation:** Drafted a **Form 2 Provisional Patent Specification** (India) outlining the multi-modal bus-fleet civic monitoring, spatio-temporal confirmation, and automated maintenance dispatch architecture.
 
----
+### References
 
-## 11. Phase 2 Engineering Roadmap
-
-Because `POST /detect` and `/api/v1/observations` decouple sensing from aggregation and presentation, the following planned upgrades slot directly into the existing platform:
-
-1. **Data Expansion & Hard-Negative Mining:** Curate local Indian road imagery spanning varied lighting, monsoon waterlogging/glare, and night conditions; explicitly add **repaired/patched asphalt as negative samples** to suppress patch false positives.
-2. **Multi-Class Urban Defect Model:** Retrain multi-class detectors covering:
-   - Road surface defects: potholes, longitudinal/transverse/alligator cracks.
-   - Civic cleanliness & safety: roadside garbage dumps, blocked footpaths, damaged drainage/open manholes, broken streetlights.
-3. **Edge-AI Bus Hardware Deployment:** Package quantized **ONNX / TensorRT** models onto low-power onboard compute modules paired with forward-facing dash cameras, GNSS receivers, and IMU orientation sensors on public transit buses.
-4. **Monocular Ground Localization & Map Snapping:** Estimate real-world defect coordinates via camera mounting height, pitch/tilt geometry, and road-network map matching instead of raw vehicle GPS.
-5. **Severity Scoring & Automated Crew Routing:** Rank confirmed defects by defect size/persistence and road traffic exposure, then assign maintenance crews via vehicle routing optimization (**OSRM** + **OR-Tools**).
-6. **Municipal Integration & Public Transparency Portal:** Connect confirmed work orders to official civic ticketing systems and expose an open lifecycle tracker (`Reported → Confirmed → Assigned → Fixed`).
-7. **Evaluation Benchmarks:** Track per-class `mAP@50`, `mAP@50–95`, precision–recall under low-light/wet conditions, end-to-end edge latency (FPS), and false-confirmation reduction rate across real transit corridors.
+1. Arya, D., Maeda, H., Ghosh, S. K., Toshniwal, D., & Sekimoto, Y. (2024). RDD2022: A multi-national image dataset for automatic road damage detection. *Geoscience Data Journal*. https://doi.org/10.1002/gdj3.260
+2. Bučko, B., Lieskovská, E., Zábovská, K., & Zábovský, M. (2022). Computer Vision Based Pothole Detection under Challenging Conditions. *Sensors*, *22*, 8878. https://doi.org/10.3390/s22228878
+3. Hamishebahar, Y., Guan, H., So, S., & Jo, J. (2022). A Comprehensive Review of Deep Learning-Based Crack Detection Approaches. *Applied Sciences*, *12*, 1374. https://doi.org/10.3390/app12031374
+4. Lin, T.-Y., Maire, M., Belongie, S., et al. (2014). Microsoft COCO: Common Objects in Context. *arXiv*. https://doi.org/10.48550/arxiv.1405.0312
+5. Ma, N., Fan, J., Wang, W., et al. (2022). Computer vision for road imaging and pothole detection: A state-of-the-art review of systems and algorithms. *arXiv*. https://doi.org/10.1093/tse/tdac026
+6. O'Keeffe, K. P., Anjomshoaa, A., Strogatz, S. H., Santi, P., & Ratti, C. (2018). Quantifying the sensing power of crowd-sourced vehicle fleets. *arXiv*. https://doi.org/10.1073/pnas.1821667116
+7. Proença, P. F., & Simões, P. (2020). TACO: Trash annotations in context for litter detection. *arXiv*. https://doi.org/10.48550/arxiv.2003.06975
+8. Redmon, J., Divvala, S., Girshick, R., & Farhadi, A. (2016). You Only Look Once: Unified, Real-Time Object Detection. *2016 IEEE Conference on Computer Vision and Pattern Recognition (CVPR)*, 779–788. https://doi.org/10.1109/cvpr.2016.91
+9. Zanevych, Y., Yovbak, V., Basystiuk, O., et al. (2024). Evaluation of Pothole Detection Performance Using Deep Learning Models Under Low-Light Conditions. *Sustainability*, *16*, 10964. https://doi.org/10.3390/su162410964
+10. Zeng, J., & Zhong, H. (2024). YOLOv8-PD: An improved road damage detection algorithm based on YOLOv8n model. *Scientific Reports*, *14*. https://doi.org/10.1038/s41598-024-62933-z
+11. Zheng, Z., Wang, P., Liu, W., et al. (2019). Distance-IoU Loss: Faster and Better Learning for Bounding Box Regression. *arXiv*. https://doi.org/10.48550/arxiv.1911.08287
 
 ---
 
-## 12. Research Output & Contributors
+## 13. License & Disclaimer
 
-- **Research & IP Documentation:** Full system architecture, literature review, and a drafted **Form 2 Provisional Patent Specification** (India) covering the multi-modal bus-fleet civic monitoring and automated dispatch pipeline.
-
-### Contributors
-
-| Contributor | Work Package | Scope |
-| :--- | :--- | :--- |
-| **Gurmaanpreet Singh Insan** ([@GurmaanSidhu](https://github.com/GurmaanSidhu)) | `WP-ML` *(Project & ML Lead)* | Research, IP specification, API contract design, dataset prep, `YOLOv8n` training, road-video evaluation, Dockerized FastAPI detector |
-| **Mohit Lalotra** | `WP-A` | Async FastAPI backend, PostgreSQL/PostGIS schema, GeoJSON/stats APIs, auth/RBAC & API tests |
-| **Hardev Singh Bali** | `WP-B` | Next.js + TypeScript + Leaflet live polling dashboard, UI states & mock mode |
-| **Gurwinder Singh** | `WP-C` | PostGIS `10 m` spatial merging, `capture_id` deduplication, `10`-hit confirmation & rate-limited alerting |
-| **Subham Singh** | `WP-D` | Docker Compose orchestration, `.env.example`, `detector_stub`, OpenCV replay CLI & 15 automated tests |
-
-*Developed at the School of Computer Science and Engineering, Lovely Professional University, Punjab, India.*
-
----
-
-## 13. References
-
-1. Arya, D., Maeda, H., Ghosh, S. K., Toshniwal, D., & Sekimoto, Y. (2024). RDD2022: A multi-national image dataset for automatic road damage detection. *Geoscience Data Journal*, 11(4), 846–862. https://doi.org/10.1002/gdj3.260
-2. Lin, T.-Y., Maire, M., Belongie, S., et al. (2014). Microsoft COCO: Common Objects in Context. *arXiv:1405.0312*. https://doi.org/10.48550/arXiv.1405.0312
-3. Ma, N., Fan, J., Wang, W., et al. (2022). Computer vision for road imaging and pothole detection: A state-of-the-art review of systems and algorithms. *Transportation Safety and Environment*, 4(4), tdac026. https://doi.org/10.1093/tse/tdac026
-4. O'Keeffe, K. P., Anjomshoaa, A., Strogatz, S. H., Santi, P., & Ratti, C. (2019). Quantifying the sensing power of vehicle fleets. *Proceedings of the National Academy of Sciences*, 116(26), 12752–12757. https://doi.org/10.1073/pnas.1821667116
-5. Proença, P. F., & Simões, P. (2020). TACO: Trash annotations in context for litter detection. *arXiv:2003.06975*. https://doi.org/10.48550/arXiv.2003.06975
-6. Redmon, J., Divvala, S., Girshick, R., & Farhadi, A. (2016). You Only Look Once: Unified, Real-Time Object Detection. *2016 IEEE Conference on Computer Vision and Pattern Recognition (CVPR)*, 779–788. https://doi.org/10.1109/cvpr.2016.91
-7. Zeng, J., & Zhong, H. (2024). YOLOv8-PD: An improved road damage detection algorithm based on YOLOv8n model. *Scientific Reports*, 14(1). https://doi.org/10.1038/s41598-024-62933-z
-8. Zheng, Z., Wang, P., Liu, W., Li, J., Ye, R., & Ren, D. (2020). Distance-IoU Loss: Faster and Better Learning for Bounding Box Regression. *Proceedings of the AAAI Conference on Artificial Intelligence* (`arXiv:1911.08287`). https://doi.org/10.48550/arXiv.1911.08287
-
----
-
-## 14. License & Disclaimer
-
-- **License:** Project source code is released for academic and research use under the MIT License (see `LICENSE`). Note that third-party dependency **Ultralytics YOLOv8** is distributed under **AGPL-3.0** unless licensed separately under Ultralytics Enterprise terms.
-- **Disclaimer:** Nabz Phase 1 is an independent academic research prototype and is **not** affiliated with or connected to any municipal authority or government dispatch infrastructure. All test alerts run in safe `console` mode by default.
+- **License:** Project source code is released for academic and research use under the MIT License (see `LICENSE`). Third-party dependency **Ultralytics YOLOv8** is distributed under **AGPL-3.0** unless separately licensed under Ultralytics Enterprise terms.
+- **Disclaimer:** Nabz is an independent academic research project and is not affiliated with or connected to any municipal authority or public dispatch infrastructure.
